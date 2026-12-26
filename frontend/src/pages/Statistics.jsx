@@ -48,7 +48,8 @@ const Statistiques = () => {
         top_products: [],
         unsold_products: [],
         sales_evolution: [],
-        transactions_evolution: []
+        transactions_evolution: [],
+        sales_by_category: []
     });
     
     const [loading, setLoading] = useState(true);
@@ -478,6 +479,51 @@ const Statistiques = () => {
                         </div>
                     </GlassCard>
 
+                    <GlassCard className="p-6 md:p-8">
+                        <h3 className="text-xl font-bold text-slate-800 mb-6 flex items-center">
+                            <Layers className="mr-3 text-indigo-500" size={24}/>
+                            Top Categories
+                        </h3>
+                        <div className="space-y-4">
+                            {stats?.sales_by_category?.slice(0, 5).map((cat, i) => (
+                                <div key={i} className="group">
+                                    <div className="flex justify-between text-xs md:text-sm font-bold text-slate-600 mb-2">
+                                        <span>{cat.category}</span>
+                                        <span>{formatNumber(cat.value)} DA</span>
+                                    </div>
+                                    <div className="h-1.5 md:h-2 bg-slate-100 rounded-full overflow-hidden">
+                                        <div 
+                                            className="h-full bg-gradient-to-r from-indigo-500 to-purple-500 transition-all duration-1000" 
+                                            style={{ width: `${stats?.cards?.sales?.billed > 0 ? (cat.value / stats.cards.sales.billed) * 100 : 0}%` }}
+                                        ></div>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </GlassCard>
+
+                    <GlassCard className="p-6 md:p-8">
+                        <h3 className="text-xl font-bold text-slate-800 mb-6 flex items-center">
+                            <Target className="mr-3 text-orange-500" size={24}/>
+                            Top Velocity Items
+                        </h3>
+                        <div className="space-y-4">
+                            {stats?.top_products?.slice(0, 3).map((p, i) => (
+                                <div key={i} className="flex items-center gap-3 md:gap-4 p-2 md:p-3 rounded-2xl hover:bg-slate-50 transition-colors">
+                                    <div className="w-10 h-10 md:w-12 md:h-12 bg-indigo-100 text-indigo-600 rounded-xl flex items-center justify-center font-black text-xs md:text-base">
+                                        #{i+1}
+                                    </div>
+                                    <div className="flex-1 min-w-0">
+                                        <p className="font-bold text-slate-800 text-xs md:text-sm truncate">{p.product_name}</p>
+                                        <p className="text-[10px] md:text-xs text-slate-400 font-medium">{p.total_sold} vendus</p>
+                                    </div>
+                                    <div className="text-right shrink-0">
+                                        <p className="font-bold text-indigo-600 text-xs md:text-sm">{formatNumber(p.revenue)}</p>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </GlassCard>
                 </div>
             </div>
 

@@ -16,21 +16,18 @@ class ClientService {
     }
 
     startFocusSync() {
-        const FOCUS_COOLDOWN_MS = 3 * 60 * 1000;
         window.addEventListener('focus', () => {
-            if (!localStorage.getItem('token')) return;
-            if (this.lastUpdate && (Date.now() - this.lastUpdate.getTime()) < FOCUS_COOLDOWN_MS) {
-                return;
+            if (localStorage.getItem('token')) {
+                console.log('👀 Window focused: Checking for client updates...');
+                this.loadAllData();
             }
-            console.log('👀 Window focused: Checking for client updates...');
-            this.loadAllData();
         });
     }
 
     startCrossTabSync() {
         window.addEventListener('storage', (e) => {
             if (e.key === 'cache_clients') {
-                console.log('Sync: Detected client cache change from another tab');
+                console.log('🔄 Sync: Detected client cache change from another tab');
                 this.loadFromLocalStorage();
             }
         });

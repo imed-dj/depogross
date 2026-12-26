@@ -29,12 +29,6 @@ const Account = () => {
     const [selectedEmploye, setSelectedEmploye] = useState(null);
     const [isCreditModalOpen, setIsCreditModalOpen] = useState(false);
 
-    // 🔹 Change employee password
-    const [empPasswordModal, setEmpPasswordModal] = useState(null); // { id, username }
-    const [empNewPassword, setEmpNewPassword] = useState('');
-    const [empConfirmPassword, setEmpConfirmPassword] = useState('');
-    const [empPasswordLoading, setEmpPasswordLoading] = useState(false);
-
     // 🔹 Password update for admin
     const [showPasswordModal, setShowPasswordModal] = useState(false);
     const [currentPassword, setCurrentPassword] = useState('');
@@ -198,42 +192,10 @@ const Account = () => {
             showMessage(t("error_deleting_employee"), 'error');
         }
     };
-
+    
     const openCreditModal = (employe) => {
         setSelectedEmploye(employe);
         setIsCreditModalOpen(true);
-    };
-
-    const openEmpPasswordModal = (emp) => {
-        setEmpPasswordModal({ id: emp.id, username: emp.username });
-        setEmpNewPassword('');
-        setEmpConfirmPassword('');
-    };
-
-    const changeEmployePassword = async () => {
-        if (!empNewPassword || empNewPassword.length < 4) {
-            showMessage('Le mot de passe doit contenir au moins 4 caractères', 'error');
-            return;
-        }
-        if (empNewPassword !== empConfirmPassword) {
-            showMessage('Les mots de passe ne correspondent pas', 'error');
-            return;
-        }
-        setEmpPasswordLoading(true);
-        try {
-            await axios.put(`${API_BASE}/api/employes/${empPasswordModal.id}`, {
-                username: empPasswordModal.username,
-                password: empNewPassword
-            }, { headers: { Authorization: `Bearer ${token}` } });
-            showMessage(`Mot de passe de ${empPasswordModal.username} mis à jour`);
-            setEmpPasswordModal(null);
-            setEmpNewPassword('');
-            setEmpConfirmPassword('');
-        } catch (err) {
-            showMessage(err.response?.data?.message || 'Erreur lors de la mise à jour', 'error');
-        } finally {
-            setEmpPasswordLoading(false);
-        }
     };
 
     if (!user) {
@@ -263,7 +225,7 @@ const Account = () => {
                         <FiLogOut size={18} /> {t("logout")}
                     </button>
                 </div>
-
+                
                 {/* Message Alert */}
                 {message && (
                     <div className={`mb-8 p-4 rounded-xl flex items-center gap-3 shadow-sm animate-in fade-in slide-in-from-top-4 duration-300 ${messageType === 'success' ? 'bg-emerald-50 text-emerald-800 border border-emerald-100' : 'bg-rose-50 text-rose-800 border border-rose-100'}`}>
@@ -282,7 +244,7 @@ const Account = () => {
                                     <FiUser className="text-blue-600" /> {t("profile")}
                                 </h2>
                             </div>
-
+                            
                             <div className="p-6 space-y-6">
                                 {/* Username */}
                                 <div>
@@ -316,10 +278,11 @@ const Account = () => {
                                 <div className="pt-4 space-y-3">
                                     <button
                                         onClick={editingUser ? updateUser : () => setEditingUser(true)}
-                                        className={`w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl font-bold transition-all ${editingUser
-                                                ? 'bg-blue-600 text-white hover:bg-blue-700 shadow-lg shadow-blue-200'
-                                                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                                            }`}
+                                        className={`w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl font-bold transition-all ${
+                                            editingUser 
+                                            ? 'bg-blue-600 text-white hover:bg-blue-700 shadow-lg shadow-blue-200' 
+                                            : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                                        }`}
                                     >
                                         {editingUser ? <FiSave size={18} /> : <FiEdit3 size={18} />}
                                         {editingUser ? t("save") : t("edit_profile")}
@@ -399,6 +362,27 @@ const Account = () => {
                     <div className="lg:col-span-2 space-y-8">
                         {user.role === 'admin' && (
                             <>
+                                {/* Stats Cards - Optimized for BIG NUMBERS */}
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+                                        <p className="text-slate-500 text-sm font-bold uppercase tracking-wider mb-1">{t("total_employee_credit") || "Crédit Total Employés"}</p>
+                                        <div className="flex items-baseline gap-2">
+                                            <span className="text-4xl font-black text-rose-600 font-mono tracking-tighter">
+                                                {new Intl.NumberFormat('fr-DZ').format(employes.reduce((acc, emp) => acc + (Number(emp.credit) || 0), 0))}
+                                            </span>
+                                            <span className="text-slate-400 font-bold text-lg">DA</span>
+                                        </div>
+                                    </div>
+                                    <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+                                        <p className="text-slate-500 text-sm font-bold uppercase tracking-wider mb-1">{t("total_employees") || "Nombre d'Employés"}</p>
+                                        <div className="flex items-baseline gap-2">
+                                            <span className="text-4xl font-black text-slate-800 font-mono tracking-tighter">
+                                                {employes.length}
+                                            </span>
+                                            <span className="text-slate-400 font-bold text-lg">{t("employees") || "Employés"}</span>
+                                        </div>
+                                    </div>
+                                </div>
 
                                 <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
                                     <div className="p-6 border-b border-slate-100 bg-slate-50/50 flex justify-between items-center">
@@ -439,7 +423,7 @@ const Account = () => {
                                                     />
                                                 </div>
                                             </div>
-
+                                            
                                             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-4">
                                                 <label className="flex items-center gap-3 bg-white p-3 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-50 transition-colors">
                                                     <input
@@ -490,7 +474,7 @@ const Account = () => {
                                                         <tr className="bg-slate-50 border-y border-slate-100">
                                                             <th className="px-6 py-4 text-xs font-bold text-slate-400 uppercase tracking-wider">{t("username")}</th>
                                                             <th className="px-6 py-4 text-xs font-bold text-slate-400 uppercase tracking-wider">{t("telephone")}</th>
-
+                                                            <th className="px-6 py-4 text-xs font-bold text-slate-400 uppercase tracking-wider text-right">{t("credit") || "Solde Crédit"}</th>
                                                             <th className="px-6 py-4 text-xs font-bold text-slate-400 uppercase tracking-wider text-center">{t("permissions") || "Permissions"}</th>
                                                             <th className="px-6 py-4 text-xs font-bold text-slate-400 uppercase tracking-wider text-center">{t("actions")}</th>
                                                         </tr>
@@ -520,7 +504,14 @@ const Account = () => {
                                                                         emp.telephone || '-'
                                                                     )}
                                                                 </td>
-
+                                                                <td className="px-6 py-4 text-right">
+                                                                    <div className={`inline-flex flex-col items-end px-3 py-1 rounded-xl font-mono ${emp.credit > 0 ? 'bg-rose-50 text-rose-600' : 'bg-emerald-50 text-emerald-600'}`}>
+                                                                        <span className="text-lg font-black tracking-tighter leading-none">
+                                                                            {new Intl.NumberFormat('fr-DZ').format(emp.credit || 0)}
+                                                                        </span>
+                                                                        <span className="text-[10px] font-bold uppercase opacity-70">DA</span>
+                                                                    </div>
+                                                                </td>
                                                                 <td className="px-6 py-4">
                                                                     <div className="flex justify-center gap-2">
                                                                         <div title={t("sale_stock")} className={`w-3 h-3 rounded-full ${emp.vente_stock ? 'bg-blue-500' : 'bg-slate-200'}`}></div>
@@ -537,8 +528,8 @@ const Account = () => {
                                                                             </>
                                                                         ) : (
                                                                             <>
+                                                                                <button onClick={() => openCreditModal(emp)} title={t("credit")} className="p-2.5 bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white rounded-xl transition-all"><FiPlus size={18} /></button>
                                                                                 <button onClick={() => setEditingEmployeId(emp.id)} title={t("edit")} className="p-2.5 bg-slate-50 text-slate-600 hover:bg-slate-200 rounded-xl transition-all"><FiEdit3 size={18} /></button>
-                                                                                <button onClick={() => openEmpPasswordModal(emp)} title="Changer le mot de passe" className="p-2.5 bg-indigo-50 text-indigo-600 hover:bg-indigo-600 hover:text-white rounded-xl transition-all"><FiLock size={18} /></button>
                                                                                 <button onClick={() => deleteEmploye(emp.id)} title={t("delete")} className="p-2.5 bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white rounded-xl transition-all"><FiTrash2 size={18} /></button>
                                                                             </>
                                                                         )}
@@ -620,74 +611,6 @@ const Account = () => {
                                     className="flex-1 px-6 py-3 bg-blue-600 text-white rounded-xl hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed font-bold transition-all shadow-lg shadow-blue-200"
                                 >
                                     {passwordLoading ? t("updating") : t("update_password")}
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                )}
-
-                {/* Employee Password Modal */}
-                {empPasswordModal && (
-                    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-[100] p-4">
-                        <div className="bg-white rounded-3xl shadow-2xl w-full max-w-md p-8 animate-in zoom-in-95 duration-200">
-                            <div className="flex justify-between items-center mb-2">
-                                <h3 className="text-xl font-black text-slate-800 flex items-center gap-2">
-                                    <FiLock className="text-indigo-600" />
-                                    Changer le mot de passe
-                                </h3>
-                                <button
-                                    onClick={() => setEmpPasswordModal(null)}
-                                    className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-xl transition-all"
-                                >
-                                    <FiX size={24} />
-                                </button>
-                            </div>
-                            <p className="text-sm text-slate-500 mb-6">
-                                Employé : <span className="font-bold text-slate-700">{empPasswordModal.username}</span>
-                            </p>
-
-                            <div className="space-y-5">
-                                <div>
-                                    <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">
-                                        Nouveau mot de passe
-                                    </label>
-                                    <input
-                                        type="password"
-                                        value={empNewPassword}
-                                        onChange={e => setEmpNewPassword(e.target.value)}
-                                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all font-mono"
-                                        placeholder="••••••••"
-                                        autoFocus
-                                    />
-                                </div>
-                                <div>
-                                    <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">
-                                        Confirmer le mot de passe
-                                    </label>
-                                    <input
-                                        type="password"
-                                        value={empConfirmPassword}
-                                        onChange={e => setEmpConfirmPassword(e.target.value)}
-                                        onKeyDown={e => e.key === 'Enter' && changeEmployePassword()}
-                                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all font-mono"
-                                        placeholder="••••••••"
-                                    />
-                                </div>
-                            </div>
-
-                            <div className="flex gap-4 mt-8">
-                                <button
-                                    onClick={() => setEmpPasswordModal(null)}
-                                    className="flex-1 px-6 py-3 bg-slate-100 text-slate-600 rounded-xl hover:bg-slate-200 font-bold transition-all"
-                                >
-                                    Annuler
-                                </button>
-                                <button
-                                    onClick={changeEmployePassword}
-                                    disabled={empPasswordLoading || !empNewPassword || !empConfirmPassword}
-                                    className="flex-1 px-6 py-3 bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed font-bold transition-all shadow-lg shadow-indigo-200"
-                                >
-                                    {empPasswordLoading ? 'Mise à jour...' : 'Mettre à jour'}
                                 </button>
                             </div>
                         </div>

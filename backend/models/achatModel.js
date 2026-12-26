@@ -13,16 +13,18 @@ function formatDateForFrontend(date) {
 
 // -------------------- UPDATE STOCK --------------------
 // -------------------- UPDATE STOCK --------------------
-async function updateStock(connection, produit_id, quantite) {
-    // Ensure stock row exists
+async function updateStock(connection, produit_id, quantite, quantiteConstantine = 0, quantiteSntp = 0) {
     const [stockRows] = await connection.query('SELECT id FROM stocks WHERE produit_id = ?', [produit_id]);
 
     if (stockRows.length === 0) {
-        await connection.query('INSERT INTO stocks (produit_id, total_quantite) VALUES (?, ?)', [produit_id, quantite]);
+        await connection.query(
+            'INSERT INTO stocks (produit_id, total_quantite, quantite_constantine, quantite_sntp) VALUES (?, ?, ?, ?)',
+            [produit_id, quantite, quantiteConstantine, quantiteSntp]
+        );
     } else {
         await connection.query(
-            'UPDATE stocks SET total_quantite = total_quantite + ? WHERE id = ?',
-            [quantite, stockRows[0].id]
+            'UPDATE stocks SET total_quantite = total_quantite + ?, quantite_constantine = quantite_constantine + ?, quantite_sntp = quantite_sntp + ? WHERE id = ?',
+            [quantite, quantiteConstantine, quantiteSntp, stockRows[0].id]
         );
     }
 }
@@ -61,17 +63,20 @@ exports.createAchat = async ({ date_achat, etat_paiement, montant_paye, fourniss
         // 2. Handle items atomically
         for (const item of items) {
             const produit_id = parseInt(item.produit_id);
-            const quantite = parseInt(item.quantite_totale || item.quantite) || 0;
+            const hasSplit = item.quantite_constantine !== undefined || item.quantite_sntp !== undefined;
+            const quantiteConstantine = hasSplit ? (parseFloat(item.quantite_constantine) || 0) : (parseInt(item.quantite_totale || item.quantite) || 0);
+            const quantiteSntp = hasSplit ? (parseFloat(item.quantite_sntp) || 0) : 0;
+            const quantite = hasSplit ? (quantiteConstantine + quantiteSntp) : (parseInt(item.quantite_totale || item.quantite) || 0);
             const prixUnitaire = parseFloat(item.prix_achat || item.prix_unitaire) || 0;
             const prixTotalItem = quantite * prixUnitaire;
 
-            // NOTE: Stock and product.last_prix_achat are now handled by triggers on achat_items INSERT
+            await updateStock(connection, produit_id, quantite, quantiteConstantine, quantiteSntp);
 
             // Insert item
             await connection.query(
-                `INSERT INTO achat_items (achat_id, produit_id, prix_unitaire_achat, quantite_totale, prix_total)
-                 VALUES (?, ?, ?, ?, ?)`,
-                [achatId, produit_id, prixUnitaire, quantite, prixTotalItem]
+                `INSERT INTO achat_items (achat_id, produit_id, prix_unitaire_achat, quantite_totale, quantite_constantine, quantite_sntp, prix_total)
+                 VALUES (?, ?, ?, ?, ?, ?, ?)`,
+                [achatId, produit_id, prixUnitaire, quantite, quantiteConstantine, quantiteSntp, prixTotalItem]
             );
         }
 

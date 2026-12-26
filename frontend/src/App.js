@@ -22,6 +22,7 @@ import Historique from "./pages/HistoriqueVentes";
 import Client from "./pages/clientpage"
 import Logs from "./pages/Logs";
 import CaissePage from "./pages/CaissePage";
+import DepensesPage from "./pages/DepensesPage";
 // Components
 import SidebarLayout from "./components/Sidebar";
 import AuthGuard from './components/AuthGuard';
@@ -76,6 +77,7 @@ function App() {
                         <Route path="/logs" element={<Logs />} />
                         <Route path="/finance" element={<Finance />} />
                         <Route path="/caisses" element={<CaissePage />} />
+                        <Route path="/depenses" element={<DepensesPage />} />
                         <Route path="/stat" element={<Statistics />} />
                         <Route path="/client" element={<Client />} />
                     </Route>

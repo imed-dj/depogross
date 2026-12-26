@@ -20,6 +20,7 @@ const dashboardRoutes = require('./routes/dashboardRoutes');
 const statisticsRoutes = require('./routes/statisticsRoutes');
 const logRoutes = require('./routes/logRoutes');
 const caisseRoutes = require('./routes/caisseRoutes');
+const depenseRoutes = require('./routes/depenseRoutes');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -59,6 +60,7 @@ apiRouter.use('/store-info', storeInfoRoutes);
 apiRouter.use('/statistics', statisticsRoutes);
 apiRouter.use('/logs', logRoutes);
 apiRouter.use('/caisses', caisseRoutes);
+apiRouter.use('/depenses', depenseRoutes);
 
 // Map routes to both standalone standard path and the cPanel sub-path explicitly
 app.use('/api', apiRouter);

@@ -18,7 +18,8 @@ import {
     BarChart3,
     CreditCard,
     Activity,
-    Wallet
+    Wallet,
+    Receipt
 } from 'lucide-react';
 import { useTranslation } from "react-i18next";
 
@@ -81,6 +82,7 @@ const SidebarLayout = () => {
                 { key: '/historique', icon: <History size={18} />, label: t('historique_de_vente') },
                 { key: '/finance', icon: <TrendingUp size={18} />, label: t('finance') },
                 { key: '/caisses', icon: <Wallet size={18} />, label: t('caisses') || 'Caisses' },
+                { key: '/depenses', icon: <Receipt size={18} />, label: 'Dépenses (المصاريف)' },
                 { key: '/stat', icon: <BarChart3 size={18} />, label: t('statistics') },
                 { key: '/vente', icon: <CreditCard size={18} />, label: t('pos') },
                 { key: '/produits', icon: <Package size={18} />, label: t('produits') },

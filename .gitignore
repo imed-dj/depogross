@@ -4,6 +4,7 @@ node_modules/
 # Build outputs
 frontend/build/
 frontend/dist/
+mobile-app/dist/
 
 # Archives
 *.zip
@@ -11,6 +12,7 @@ frontend/dist/
 # Environment variables
 .env
 .env.*
+!.env.example
 
 # Logs & OS files
 *.log

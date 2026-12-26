@@ -8,13 +8,27 @@ const stockCache = new NodeCache({ stdTTL: 60, checkperiod: 70 });
 exports.getAllStocksWithDetails = async (filters = {}) => {
     const search = filters.search;
     const stockFilter = filters.stock_filter;
+    const location = filters.location; // 'constantine' | 'sntp' | 'all'
     const sortBy = filters.sort_by;
     const getStats = filters.getStats === 'true' || filters.getStats === true;
     const perPage = filters.limit === 0 ? 0 : (parseInt(filters.limit) || 50);
     const offset = parseInt(filters.offset) || 0;
 
+    const qtyCol =
+        location === 'constantine'
+            ? 's.quantite_constantine'
+            : location === 'sntp'
+            ? 's.quantite_sntp'
+            : 's.total_quantite';
+
     let whereClause = 'WHERE 1=1';
     const whereParams = [];
+
+    if (location === 'constantine') {
+        whereClause += ' AND s.quantite_constantine > 0';
+    } else if (location === 'sntp') {
+        whereClause += ' AND s.quantite_sntp > 0';
+    }
 
     if (filters.produit_id) {
         whereClause += ' AND s.produit_id = ?';
@@ -33,9 +47,9 @@ exports.getAllStocksWithDetails = async (filters = {}) => {
     }
 
     if (stockFilter === 'out') {
-        whereClause += ' AND s.total_quantite = 0';
+        whereClause += ` AND ${qtyCol} = 0`;
     } else if (stockFilter === 'low') {
-        whereClause += ' AND s.total_quantite > 0 AND s.total_quantite <= 10';
+        whereClause += ` AND ${qtyCol} > 0 AND ${qtyCol} <= 10`;
     }
 
     // 1. Calculate Stats
@@ -46,11 +60,11 @@ exports.getAllStocksWithDetails = async (filters = {}) => {
         const [statsResult] = await db.query(`
             SELECT 
                 COUNT(*) as total,
-                SUM(CASE WHEN s.total_quantite = 0 THEN 1 ELSE 0 END) as ruptureCount,
-                SUM(CASE WHEN s.total_quantite > 0 AND s.total_quantite <= 10 THEN 1 ELSE 0 END) as faibleCount,
-                SUM(s.total_quantite * COALESCE(p.prix_achat, 0)) as totalValeurAchat,
-                SUM(s.total_quantite * COALESCE(p.prix_vente, 0)) as totalValeurVente1,
-                SUM(s.total_quantite * COALESCE(p.prix_vente_2, 0)) as totalValeurVente2
+                SUM(CASE WHEN ${qtyCol} = 0 THEN 1 ELSE 0 END) as ruptureCount,
+                SUM(CASE WHEN ${qtyCol} > 0 AND ${qtyCol} <= 10 THEN 1 ELSE 0 END) as faibleCount,
+                SUM(${qtyCol} * COALESCE(p.prix_achat, 0)) as totalValeurAchat,
+                SUM(${qtyCol} * COALESCE(p.prix_vente, 0)) as totalValeurVente1,
+                SUM(${qtyCol} * COALESCE(p.prix_vente_2, 0)) as totalValeurVente2
             FROM stocks s
             JOIN produits p ON s.produit_id = p.id
             ${whereClause}
@@ -103,14 +117,18 @@ exports.getAllStocksWithDetails = async (filters = {}) => {
             const startsWith = `${search}%`;
             orderParams.push(search, search, search, startsWith, startsWith);
         } else if (sortBy === 'quantity') {
-            orderBy = 's.total_quantite DESC';
+            orderBy = `${qtyCol} DESC`;
         } else if (sortBy === 'status') {
-            orderBy = 's.total_quantite ASC';
+            orderBy = `${qtyCol} ASC`;
         }
 
         const query = `
             SELECT
-                s.id, s.produit_id, s.total_quantite,
+                s.id, s.produit_id,
+                ${qtyCol} AS total_quantite,
+                s.total_quantite AS global_quantite,
+                s.quantite_constantine,
+                s.quantite_sntp,
                 p.nom AS produit_nom, p.code_barre, p.reference, p.prix_achat, p.prix_vente
             FROM stocks s
             JOIN produits p ON s.produit_id = p.id

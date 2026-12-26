@@ -105,16 +105,6 @@ const VenteDetails = ({ venteId, onClose, onUpdate }) => {
                                 </div>
                             </div>
 
-                            {/* Description Section */}
-                            {vente.vente.description && (
-                                <div className="bg-indigo-50/50 border border-indigo-100 p-4 rounded-lg">
-                                    <h3 className="text-xs font-bold text-indigo-400 uppercase tracking-wider mb-2 flex items-center gap-2">
-                                        <Edit size={12} /> Description
-                                    </h3>
-                                    <p className="text-sm text-gray-700 italic">"{vente.vente.description}"</p>
-                                </div>
-                            )}
-
                             {/* Items Table */}
                             <div className="border border-gray-200 rounded-lg overflow-hidden">
                                 <table className="w-full text-left border-collapse">

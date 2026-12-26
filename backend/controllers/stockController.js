@@ -13,6 +13,7 @@ exports.getStocks = async (req, res) => {
             produit_id: req.query.produit_id,
             search: req.query.search,
             stock_filter: req.query.stock_filter,
+            location: req.query.location,
             sort_by: req.query.sort_by,
             getStats: req.query.getStats,
             limit: perPage,

@@ -12,7 +12,8 @@ import {
     Loader,
     History,
     Banknote,
-    AlertTriangle
+    AlertTriangle,
+    Coins
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import Swal from 'sweetalert2';
@@ -27,12 +28,70 @@ export default function FournisseurList() {
 
     const [showHistoryModal, setShowHistoryModal] = useState(false);
     const [selectedHistoryEntity, setSelectedHistoryEntity] = useState(null);
+    const [eur100, setEur100] = useState(() => Number(localStorage.getItem('rate_eur_100')) || 27000);
+    const [usd100, setUsd100] = useState(() => Number(localStorage.getItem('rate_usd_100')) || 24500);
 
     const { t } = useTranslation();
 
     useEffect(() => {
         fetchFournisseurs();
+        fetch(`${API_BASE}/api/depenses/rates`)
+            .then((r) => r.ok ? r.json() : null)
+            .then((data) => {
+                if (data?.eur_100) {
+                    setEur100(Number(data.eur_100));
+                    localStorage.setItem('rate_eur_100', String(data.eur_100));
+                }
+                if (data?.usd_100) {
+                    setUsd100(Number(data.usd_100));
+                    localStorage.setItem('rate_usd_100', String(data.usd_100));
+                }
+            })
+            .catch(() => {});
     }, []);
+
+    const handleConfigureRates = async () => {
+        const { value: rates } = await Swal.fire({
+            title: '💱 Taux de change (pour 100 € / 100 $)',
+            html: `
+                <div class="text-left space-y-3">
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-1">100 EUR (€) en Dinar Algérien (DA)</label>
+                        <input id="rate-eur" type="number" class="swal2-input !m-0 w-full" value="${eur100}">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-1">100 USD ($) en Dinar Algérien (DA)</label>
+                        <input id="rate-usd" type="number" class="swal2-input !m-0 w-full" value="${usd100}">
+                    </div>
+                </div>
+            `,
+            showCancelButton: true,
+            confirmButtonText: 'Enregistrer',
+            cancelButtonText: 'Annuler',
+            preConfirm: () => {
+                const eVal = Number(document.getElementById('rate-eur').value);
+                const uVal = Number(document.getElementById('rate-usd').value);
+                if (!eVal || eVal <= 0 || !uVal || uVal <= 0) {
+                    Swal.showValidationMessage('Veuillez saisir des taux valides');
+                    return false;
+                }
+                return { eur_100: eVal, usd_100: uVal };
+            }
+        });
+
+        if (!rates) return;
+        setEur100(rates.eur_100);
+        setUsd100(rates.usd_100);
+        localStorage.setItem('rate_eur_100', String(rates.eur_100));
+        localStorage.setItem('rate_usd_100', String(rates.usd_100));
+        fetch(`${API_BASE}/api/depenses/rates`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(rates)
+        }).catch(() => {});
+
+        Swal.fire({ title: '✅ Taux mis à jour', icon: 'success', timer: 1500, showConfirmButton: false });
+    };
 
     const fetchFournisseurs = async () => {
         setLoading(true);
@@ -186,12 +245,23 @@ export default function FournisseurList() {
             title: `💸 ${t("record_payment")} - ${supplier.nom}`,
             html: `
                 <div class="text-left space-y-4">
-                    <div class="bg-blue-50 p-4 rounded-lg mb-4">
+                    <div class="bg-blue-50 p-4 rounded-lg">
                         <p class="text-sm text-blue-800">${t("current_credit")}: <strong>${formatCredit(supplier.credit)}</strong></p>
                     </div>
                     <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">${t("amount")} (DA) *</label>
-                        <input id="swal-amount" type="number" class="swal2-input !m-0 w-full" placeholder="0.00">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Devise</label>
+                        <select id="swal-currency" class="swal2-input !m-0 w-full">
+                            <option value="DZD">DZD (Dinar Algérien)</option>
+                            <option value="EUR">EUR (€) — 100€ = ${eur100.toLocaleString('fr-FR')} DA</option>
+                            <option value="USD">USD ($) — 100$ = ${usd100.toLocaleString('fr-FR')} DA</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">${t("amount")} *</label>
+                        <input id="swal-amount" type="number" step="any" class="swal2-input !m-0 w-full" placeholder="Ex: 10000">
+                    </div>
+                    <div id="swal-converted-box" class="bg-emerald-50 border border-emerald-200 p-3 rounded-lg text-sm font-bold text-emerald-800">
+                        Équivalent en DA: 0 DA
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-1">${t("description")}</label>
@@ -199,18 +269,39 @@ export default function FournisseurList() {
                     </div>
                 </div>
             `,
+            didOpen: () => {
+                const currEl = document.getElementById('swal-currency');
+                const amtEl = document.getElementById('swal-amount');
+                const boxEl = document.getElementById('swal-converted-box');
+                const updatePreview = () => {
+                    const val = parseFloat(amtEl.value) || 0;
+                    const curr = currEl.value;
+                    const dzd = curr === 'EUR' ? (val * eur100) / 100 : curr === 'USD' ? (val * usd100) / 100 : val;
+                    boxEl.textContent = `Équivalent en DA: ${dzd.toLocaleString('fr-FR')} DA`;
+                };
+                currEl.addEventListener('change', updatePreview);
+                amtEl.addEventListener('input', updatePreview);
+            },
             focusConfirm: false,
             showCancelButton: true,
             confirmButtonText: t("confirm_payment"),
             cancelButtonText: t("cancel"),
             preConfirm: () => {
-                const amount = document.getElementById('swal-amount').value;
-                const description = document.getElementById('swal-description').value;
-                if (!amount || parseFloat(amount) <= 0) {
+                const rawAmount = parseFloat(document.getElementById('swal-amount').value);
+                const curr = document.getElementById('swal-currency').value;
+                const userDesc = document.getElementById('swal-description').value;
+                if (!rawAmount || rawAmount <= 0) {
                     Swal.showValidationMessage(t("valid_amount_required"));
                     return false;
                 }
-                return { amount: parseFloat(amount), description };
+                const dzdAmount = curr === 'EUR' ? (rawAmount * eur100) / 100 : curr === 'USD' ? (rawAmount * usd100) / 100 : rawAmount;
+                const rateNote = curr === 'EUR'
+                    ? `${rawAmount} EUR (100 EUR = ${eur100} DA)`
+                    : curr === 'USD'
+                    ? `${rawAmount} USD (100 USD = ${usd100} DA)`
+                    : '';
+                const description = [rateNote, userDesc].filter(Boolean).join(' • ');
+                return { amount: dzdAmount, description };
             },
             customClass: {
                 popup: 'rounded-xl shadow-2xl',
@@ -289,13 +380,22 @@ export default function FournisseurList() {
                     <p className="text-gray-600">{t("suppliers_list_description")}</p>
                 </div>
 
-                <Link
-                    to="/fournisseurs/new"
-                    className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg transition-colors"
-                >
-                    <Plus size={20} />
-                    {t("new_supplier")}
-                </Link>
+                <div className="flex flex-wrap gap-2">
+                    <button
+                        onClick={handleConfigureRates}
+                        className="flex items-center gap-2 bg-amber-500 hover:bg-amber-600 text-white px-4 py-2 rounded-lg transition-colors font-medium"
+                    >
+                        <Coins size={18} />
+                        <span>100€ = {eur100.toLocaleString('fr-FR')} DA</span>
+                    </button>
+                    <Link
+                        to="/fournisseurs/new"
+                        className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg transition-colors"
+                    >
+                        <Plus size={20} />
+                        {t("new_supplier")}
+                    </Link>
+                </div>
             </div>
 
             {/* Search Bar */}

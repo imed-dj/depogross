@@ -24,10 +24,14 @@ const AchatForm = ({ initialData, onSubmit, onClose, isEdit = false }) => {
     const initialItems = initialData?.items?.map((it) => {
         const produit = produits.find(p => p.id === it.produit_id);
         const prixUnitaire = it.prix_achat || it.prix_unitaire || (produit ? parseFloat(produit.prix_achat) : 0);
+        const qConst = it.quantite_constantine !== undefined ? Number(it.quantite_constantine) : (it.quantite_totale || 1);
+        const qSntp = it.quantite_sntp !== undefined ? Number(it.quantite_sntp) : 0;
         return {
             id: it.id || null,
             produit_id: it.produit_id || "",
-            quantite: it.quantite_totale || 1,
+            quantite_constantine: qConst,
+            quantite_sntp: qSntp,
+            quantite: qConst + qSntp,
             prix_unitaire: parseFloat(prixUnitaire),
         };
     }) || [];
@@ -227,6 +231,8 @@ const AchatForm = ({ initialData, onSubmit, onClose, isEdit = false }) => {
                 return {
                     id: item.id,
                     produit_id: item.produit_id,
+                    quantite_constantine: Number(item.quantite_constantine || 0),
+                    quantite_sntp: Number(item.quantite_sntp || 0),
                     quantite_totale: parseInt(item.quantite || 0),
                     prix_achat: prixUnitaire,
                     prix_total: parseInt(item.quantite || 0) * prixUnitaire,
@@ -298,6 +304,11 @@ const AchatForm = ({ initialData, onSubmit, onClose, isEdit = false }) => {
         }
 
         newItems[index][field] = value;
+        if (field === "quantite_constantine" || field === "quantite_sntp") {
+            const c = Number(newItems[index].quantite_constantine || 0);
+            const s = Number(newItems[index].quantite_sntp || 0);
+            newItems[index].quantite = c + s;
+        }
         setFormData(prev => ({ ...prev, items: newItems }));
     };
 
@@ -315,7 +326,7 @@ const AchatForm = ({ initialData, onSubmit, onClose, isEdit = false }) => {
     const addItem = () => {
         setFormData(prev => ({
             ...prev,
-            items: [...prev.items, { produit_id: "", quantite: 1, prix_unitaire: 0 }],
+            items: [...prev.items, { produit_id: "", quantite_constantine: 1, quantite_sntp: 0, quantite: 1, prix_unitaire: 0 }],
         }));
 
         setExpandedItems(prev => ({ ...prev, [formData.items.length]: true }));
@@ -359,6 +370,8 @@ const AchatForm = ({ initialData, onSubmit, onClose, isEdit = false }) => {
 
         const newItem = {
             produit_id: prod.id,
+            quantite_constantine: 1,
+            quantite_sntp: 0,
             quantite: 1,
             prix_unitaire: parseFloat(prod.prix_achat) || 0,
         };
@@ -707,16 +720,28 @@ const AchatForm = ({ initialData, onSubmit, onClose, isEdit = false }) => {
                                                             </div>
 
                                                             <div>
-                                                                <label className="block text-xs font-medium text-gray-700 mb-1">Quantité</label>
+                                                                <label className="block text-xs font-medium text-blue-700 mb-1">Qté Constantine</label>
                                                                 <input
                                                                     ref={el => quantityInputRefs.current[index] = el}
                                                                     type="number"
-                                                                    value={item.quantite}
-                                                                    onChange={(e) => handleItemChange(index, "quantite", Number(e.target.value))}
+                                                                    value={item.quantite_constantine ?? 0}
+                                                                    onChange={(e) => handleItemChange(index, "quantite_constantine", Math.max(0, Number(e.target.value)))}
                                                                     onKeyDown={(e) => handleQuantityKeyDown(e, index)}
-                                                                    className="w-full text-sm border border-gray-300 rounded px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-gray-400 font-medium"
-                                                                    min="1"
+                                                                    className="w-full text-sm border border-blue-300 rounded px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-400 font-medium"
+                                                                    min="0"
                                                                 />
+                                                            </div>
+
+                                                            <div>
+                                                                <label className="block text-xs font-medium text-emerald-700 mb-1">Qté SNTP</label>
+                                                                <input
+                                                                    type="number"
+                                                                    value={item.quantite_sntp ?? 0}
+                                                                    onChange={(e) => handleItemChange(index, "quantite_sntp", Math.max(0, Number(e.target.value)))}
+                                                                    className="w-full text-sm border border-emerald-300 rounded px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-emerald-400 font-medium"
+                                                                    min="0"
+                                                                />
+                                                                <span className="text-[11px] text-gray-500">Total: {item.quantite}</span>
                                                             </div>
 
                                                             <div>

@@ -1139,7 +1139,7 @@ const HistoriqueVentes = () => {
                             <StatCard
                                 title="Bénéfice Total"
                                 value={formatPrice(stats.totalProfit)}
-                                subtitle={`${(stats.totalRevenue > 0 ? (stats.totalProfit / stats.totalRevenue) * 100 : 0).toFixed(1)}% de marge`}
+                                subtitle={`${((stats.totalProfit / stats.totalRevenue) * 100 || 0).toFixed(1)}% de marge`}
                                 icon={ProfitIcon}
                                 color="from-purple-500 to-pink-600"
                                 isLoading={loadingStats}
@@ -1148,7 +1148,7 @@ const HistoriqueVentes = () => {
                         <StatCard
                             title={t('cash_payments')}
                             value={formatPrice(stats.cashSales)}
-                            subtitle={`${(stats.totalRevenue > 0 ? (stats.cashSales / stats.totalRevenue) * 100 : 0).toFixed(1)}% ${t('of_total')} `}
+                            subtitle={`${((stats.cashSales / stats.totalRevenue) * 100 || 0).toFixed(1)}% ${t('of_total')} `}
                             icon={Banknote}
                             color="from-orange-500 to-red-500"
                             isLoading={loadingStats}
@@ -1358,7 +1358,6 @@ const HistoriqueVentes = () => {
                                             </button>
                                         </th>
                                         <th className="px-3 py-2 text-left">{t('client', 'Client')}</th>
-                                        <th className="px-3 py-2 text-left">Description</th>
                                         <th className="px-3 py-2 text-left">
                                             <button onClick={() => handleSort('type')} className="flex items-center gap-1 hover:text-blue-600 transition-colors">
                                                 {t('type')} <ArrowUpDown className="w-3 h-3" />
@@ -1394,11 +1393,6 @@ const HistoriqueVentes = () => {
                                             <td className="px-3 py-2">
                                                 <span className="text-xs font-bold text-gray-800">
                                                     {vente.client_nom || <span className="text-gray-400 italic font-normal">—</span>}
-                                                </span>
-                                            </td>
-                                            <td className="px-3 py-2">
-                                                <span className="text-xs text-gray-900 font-bold break-words" title={vente.description}>
-                                                    {vente.description || <span className="text-gray-300 italic font-normal">—</span>}
                                                 </span>
                                             </td>
                                             <td className="px-3 py-2">

@@ -127,17 +127,6 @@ const VentePage = () => {
         return 0;
     });
 
-    const [venteDescription, setVenteDescription] = useState(() => {
-        const saved = localStorage.getItem('pos_carts');
-        const activeId = localStorage.getItem('active_cart_id');
-        if (saved && activeId) {
-            const parsed = JSON.parse(saved);
-            const active = parsed.find(c => c.id === Number(activeId));
-            return active?.venteDescription || "";
-        }
-        return "";
-    });
-
     // Modal states
     const [showQuantityModal, setShowQuantityModal] = useState(false);
     const [selectedProduct, setSelectedProduct] = useState(null);
@@ -244,7 +233,6 @@ const VentePage = () => {
                         client,
                         selectedVendeur,
                         versement,
-                        venteDescription,
                         paymentType,
                         remiseType,
                         remiseValue,
@@ -255,7 +243,7 @@ const VentePage = () => {
                 return cart;
             });
         });
-    }, [panier, client, selectedVendeur, versement, venteDescription, paymentType, remiseType, remiseValue, dateVente, editVenteId, activeCartId]);
+    }, [panier, client, selectedVendeur, versement, paymentType, remiseType, remiseValue, dateVente, editVenteId, activeCartId]);
 
     // 🔄 Subscribe to Caching Services (Offline-First)
     useEffect(() => {
@@ -323,7 +311,6 @@ const VentePage = () => {
         setClient(targetCart.client || null);
         setSelectedVendeur(targetCart.selectedVendeur || null);
         setVersement(targetCart.versement || 0);
-        setVenteDescription(targetCart.venteDescription || "");
         setPaymentType(targetCart.paymentType || 'cash');
         setRemiseType(targetCart.remiseType || 'percent');
         setRemiseValue(targetCart.remiseValue || 0);
@@ -352,7 +339,6 @@ const VentePage = () => {
             client: null,
             selectedVendeur: selectedVendeur, // Carry over current seller
             versement: 0,
-            venteDescription: "",
             paymentType: 'cash',
             remiseType: 'percent',
             remiseValue: 0,
@@ -403,7 +389,6 @@ const VentePage = () => {
             setClient(vente.client_id ? { id: vente.client_id, nom: vente.client_nom, credit: 0 } : null);
             setPaymentType(vente.type);
             setVersement(vVersement);
-            setVenteDescription(vente.description || "");
 
             // Input type="date" needs YYYY-MM-DD
             const isoDate = vente.date_vente;
@@ -433,7 +418,6 @@ const VentePage = () => {
         setVersement(0);
         setClient(null);
         setEditVenteId(null);
-        setVenteDescription("");
         navigate('/vente');
     };
 
@@ -453,7 +437,7 @@ const VentePage = () => {
         let searchTerm = "";
 
         const { value: selectedClient } = await Swal.fire({
-            title: `👤 ${t('select_client')}`,
+            title: `ðŸ‘¤ ${t('select_client')}`,
             html: `
                 <div class="text-left">
                     <div class="mb-4">
@@ -647,7 +631,7 @@ const VentePage = () => {
             };
 
             Swal.fire({
-                title: `📜 ${t('credit_history')} - ${data.nom}`,
+                title: `ðŸ“œ ${t('credit_history')} - ${data.nom}`,
                 html: historyContent,
                 width: '750px',
                 showCloseButton: true,
@@ -659,7 +643,7 @@ const VentePage = () => {
         } catch (err) {
             console.error("Error fetching client history in POS:", err);
             Swal.fire({
-                title: '❌ ' + t('error'),
+                title: 'âŒ ' + t('error'),
                 text: t('error_loading_history'),
                 icon: 'error',
                 confirmButtonText: t('ok'),
@@ -874,11 +858,14 @@ const VentePage = () => {
             return;
         }
 
-        // 2. If not in cart or keyboard mode: add directly with qty 1
+        // 2. Logic for super-quick add
+        // If it's a simple product (known from list or previous fetch)
+        // Since backend seen to have simplified sizes, we can add directly
         if (!isInCart || keyboardMode) {
+            // Add directly with qty 1
             addToPanierDirect(product, [{ taille: 'default', quantite: 1 }], 1);
         } else {
-            // Already in cart: increment by 1 (original behavior)
+            // If already in cart, just increment if available
             const itemInCart = panier.find(p => p.id === product.id && p.prix === prixVente);
             if (available !== null && itemInCart && itemInCart.quantite >= available) {
                 Swal.fire({
@@ -1004,7 +991,7 @@ const VentePage = () => {
                 "
                 class="w-8 h-8 flex items-center justify-center bg-gray-100 hover:bg-gray-200 text-gray-600 rounded-md border border-gray-300 transition-all text-sm font-bold disabled:bg-gray-50 disabled:text-gray-400 disabled:cursor-not-allowed"
                 id="minus_${taille.taille}_${modalId}"
-            >−</button>
+            >âˆ’</button>
 
             <!-- Input -->
             <input 
@@ -1323,29 +1310,24 @@ const VentePage = () => {
             const existIndex = prev.findIndex(p => p.id === produit.id && p.prix === prix);
 
             if (existIndex >= 0) {
-                // Update existing item — use immutable copy to avoid StrictMode double-mutation bug
-                const updated = prev.map((item, idx) => {
-                    if (idx !== existIndex) return item;
-                    if (selectedSizes) {
-                        // Deep-copy existing sizes then merge — prevents reference mutation
-                        const existingSizes = (item.tailles || []).map(s => ({ ...s }));
-                        selectedSizes.forEach(newSize => {
-                            const found = existingSizes.findIndex(s => s.taille === newSize.taille);
-                            if (found >= 0) {
-                                existingSizes[found].quantite += newSize.quantite;
-                            } else {
-                                existingSizes.push({ ...newSize });
-                            }
-                        });
-                        return {
-                            ...item,
-                            tailles: existingSizes,
-                            quantite: existingSizes.reduce((sum, s) => sum + s.quantite, 0)
-                        };
-                    } else {
-                        return { ...item, quantite: item.quantite + quantity };
-                    }
-                });
+                // Update existing item
+                const updated = [...prev];
+                if (selectedSizes) {
+                    // Merge sizes
+                    const existingSizes = updated[existIndex].tailles || [];
+                    selectedSizes.forEach(newSize => {
+                        const existingSizeIndex = existingSizes.findIndex(s => s.taille === newSize.taille);
+                        if (existingSizeIndex >= 0) {
+                            existingSizes[existingSizeIndex].quantite += newSize.quantite;
+                        } else {
+                            existingSizes.push(newSize);
+                        }
+                    });
+                    updated[existIndex].tailles = existingSizes;
+                    updated[existIndex].quantite = existingSizes.reduce((sum, s) => sum + s.quantite, 0);
+                } else {
+                    updated[existIndex].quantite += quantity;
+                }
                 return updated;
             } else {
                 // Add new item
@@ -1353,7 +1335,7 @@ const VentePage = () => {
                     ...produit,
                     prix,
                     quantite: selectedSizes ? selectedSizes.reduce((sum, s) => sum + s.quantite, 0) : quantity,
-                    tailles: selectedSizes ? selectedSizes.map(s => ({ ...s })) : [],
+                    tailles: selectedSizes || [],
                     hasSizes: selectedSizes && selectedSizes.length > 0
                 };
                 return [...prev, newItem];
@@ -1527,17 +1509,6 @@ const VentePage = () => {
             }
         }
 
-        // 1. Mandatory Description Check
-        if (!venteDescription || venteDescription.trim() === "") {
-            Swal.fire({
-                title: '⚠️ Description manquante',
-                text: 'Une description est obligatoire pour valider la vente.',
-                icon: 'warning',
-                confirmButtonText: t('ok')
-            });
-            return;
-        }
-
         setIsSubmitting(true);
 
         try {
@@ -1546,15 +1517,7 @@ const VentePage = () => {
             const user_id = selectedVendeur || currentUserId;
             const finalTotal = Number(total);
             const remainingBalance = Math.max(0, finalTotal - Number(versement));
-
-            const currentUser = localStorage.getItem('user') ? JSON.parse(localStorage.getItem('user')) : null;
-            const selectedVendeurObj = selectedVendeur ? vendeurs.find(v => v.id === selectedVendeur) : null;
-            const vendeurName = selectedVendeurObj
-                ? (selectedVendeurObj.username || 'Inconnu')
-                : (currentUser ? currentUser.username : 'Inconnu');
-
-            const formattedDescription = `[${vendeurName}] - ${venteDescription}`;
-            const creditUsedInSale = 0; // Fixed: Defined missing variable
+            const creditUsedInSale = 0; // Feature removed
 
             // Create sale data
             const venteData = {
@@ -1568,7 +1531,6 @@ const VentePage = () => {
                 reste: paymentType === 'credit' ? (finalTotal - versement) : 0,
                 credit_used: 0,
                 status: directConfirmMode ? 'valide' : 'en_attente',
-                description: formattedDescription,
                 items: panier.map(item => ({
                     produit_id: item.id,
                     quantite: Number(item.quantite),
@@ -1676,7 +1638,11 @@ const VentePage = () => {
                 }
             }
 
-            // Credit usage display removed as per 'dont use creditUsedInSale' error fix
+            if (paymentType === 'cash' && creditUsedInSale > 0) {
+                successMessage += `
+                <p class="text-blue-600 text-sm">${t('credit_used_for_payment')}: ${Number(creditUsedInSale).toFixed(2)} ${t('currency')}</p>
+            `;
+            }
 
             successMessage += `</div></div>`;
 
@@ -1686,7 +1652,10 @@ const VentePage = () => {
                     // Skip frontend log for EDIT — backend handles it with before/after comparison
                     if (!editVenteId) {
                         const itemsDesc = panier.map(item => {
-                            return `${item.quantite}x ${item.nom} (${item.prix} DA)`;
+                            const sizeStr = item.tailles && item.tailles.length > 0
+                                ? ` [Tailles: ${item.tailles.map(t => `${t.quantite}x ${t.taille}`).join(', ')}]`
+                                : '';
+                            return `${item.quantite}x ${item.nom} (${item.prix} DA)${sizeStr}`;
                         }).join('\n');
 
                         await fetch(`${API_BASE}/api/logs/create`, {
@@ -1696,7 +1665,7 @@ const VentePage = () => {
                                 employe_id: storedUser.id,
                                 employe_nom: storedUser.username || storedUser.nom || 'Inconnu',
                                 action: 'CREATE_VENTE',
-                                description: `Création de la vente #${venteId}. Total: ${finalTotal} DA.\nMode: ${paymentType}\nArticles:\n${itemsDesc}`
+                                description: `Création de la vente #${venteId}. Total: ${finalTotal - creditUsedInSale} DA.\nMode: ${paymentType}\nArticles:\n${itemsDesc}`
                             })
                         });
                     }
@@ -2450,21 +2419,6 @@ const VentePage = () => {
                         </div>
                     </div>
 
-                    {/* Description Section */}
-                    <div className="mb-2">
-                        <label className="block text-[11px] font-medium text-gray-700 mb-1 flex items-center gap-2">
-                            <Edit size={12} />
-                            Description (Mandatoire):
-                        </label>
-                        <textarea
-                            value={venteDescription}
-                            onChange={(e) => setVenteDescription(e.target.value)}
-                            placeholder="Entrez une description pour cette vente..."
-                            className="w-full border border-gray-200 rounded-lg px-2 py-1 text-xs focus:border-blue-500 focus:ring-1 focus:ring-blue-200 h-14 resize-none"
-                            required
-                        />
-                    </div>
-
                     {/* Versement Section for Credit */}
                     {paymentType === 'credit' && client && (
                         <div className="mb-2">
@@ -2586,18 +2540,8 @@ const VentePage = () => {
                                                         onChange={(e) => {
                                                             const val = e.target.value;
                                                             if (val === "" || val === "0") {
-                                                                // Reset quantite AND tailles together to keep them in sync
                                                                 setPanier((prev) =>
-                                                                    prev.map((p) => {
-                                                                        if (p.id === item.id && p.prix === item.prix) {
-                                                                            return {
-                                                                                ...p,
-                                                                                quantite: 0,
-                                                                                tailles: (p.tailles || []).map(t => ({ ...t, quantite: 0 }))
-                                                                            };
-                                                                        }
-                                                                        return p;
-                                                                    })
+                                                                    prev.map((p) => (p.id === item.id && p.prix === item.prix) ? { ...p, quantite: 0 } : p)
                                                                 );
                                                                 return;
                                                             }
@@ -2606,17 +2550,9 @@ const VentePage = () => {
                                                             setPanier((prev) =>
                                                                 prev.map((p) => {
                                                                     if (p.id === item.id && p.prix === item.prix) {
+                                                                        // Handle sizes proportional update if needed
                                                                         if (p.tailles && p.tailles.length > 0) {
-                                                                            // Single default-size: set directly — avoids ratio accumulation bug
-                                                                            if (p.tailles.length === 1) {
-                                                                                return {
-                                                                                    ...p,
-                                                                                    quantite: newQty,
-                                                                                    tailles: [{ ...p.tailles[0], quantite: newQty }]
-                                                                                };
-                                                                            }
-                                                                            // Multi-size: proportional ratio (only when current qty > 0)
-                                                                            const ratio = newQty / (p.quantite || newQty || 1);
+                                                                            const ratio = newQty / (p.quantite || 1);
                                                                             const newTailles = p.tailles.map(t => ({
                                                                                 ...t,
                                                                                 quantite: Math.max(1, Math.round(t.quantite * ratio))

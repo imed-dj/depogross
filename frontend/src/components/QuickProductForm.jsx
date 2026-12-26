@@ -40,7 +40,7 @@ const QuickProductForm = ({ onClose, onSuccess, categories = [] }) => {
     const handleGenerateBarcode = async () => {
         try {
             setLoading(true);
-            const res = await axios.get(API_BASE + "/api/produits/generate/code-barre");
+            const res = await axios.get(API_BASE + "/api/produits/generate-barcode");
             setFormData(prev => ({ ...prev, code_barre: res.data.code_barre }));
         } catch (err) {
             Swal.fire("Erreur", "Erreur lors de la génération du code-barres", "error");

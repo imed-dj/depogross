@@ -177,11 +177,7 @@ class ProductService {
     }
 
     startFocusSync() {
-        const FOCUS_COOLDOWN_MS = 3 * 60 * 1000; // Avoid spamming backend cold starts on every window focus
         window.addEventListener('focus', () => {
-            if (this.lastUpdate && (Date.now() - this.lastUpdate.getTime()) < FOCUS_COOLDOWN_MS) {
-                return;
-            }
             console.log('✨ Product Sync: App focused, checking for fresh product data...');
             this.loadAllData();
         });

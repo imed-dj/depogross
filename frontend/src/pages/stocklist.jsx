@@ -30,6 +30,7 @@ const StocksPage = () => {
     const [editingStock, setEditingStock] = useState(null);
     const [loadingStockStats, setLoadingStockStats] = useState(false);
     const [stockFilter, setStockFilter] = useState('all');
+    const [locationFilter, setLocationFilter] = useState('constantine');
     const [sortBy, setSortBy] = useState('name');
     const [syncing, setSyncing] = useState(false);
 
@@ -70,6 +71,9 @@ const StocksPage = () => {
             if (stockFilter !== 'all') {
                 params.append('stock_filter', stockFilter);
             }
+            if (locationFilter !== 'all') {
+                params.append('location', locationFilter);
+            }
             if (sortBy !== 'name') {
                 params.append('sort_by', sortBy);
             }
@@ -104,6 +108,7 @@ const StocksPage = () => {
             const params = new URLSearchParams();
             if (searchTerm.trim()) params.append('search', searchTerm.trim());
             if (stockFilter !== 'all') params.append('stock_filter', stockFilter);
+            if (locationFilter !== 'all') params.append('location', locationFilter);
 
             params.append('getStats', 'true');
             params.append('per_page', '0'); // Don't fetch products, only stats
@@ -150,18 +155,18 @@ const StocksPage = () => {
     // Fetch stocks when filters or pagination changes
     useEffect(() => {
         fetchStocks();
-    }, [page, searchTerm, stockFilter, sortBy]);
+    }, [page, searchTerm, stockFilter, locationFilter, sortBy]);
 
     // Fetch stock stats only when filters change (not on pagination or sorting)
     useEffect(() => {
         fetchStockStats();
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [searchTerm, stockFilter]);
+    }, [searchTerm, stockFilter, locationFilter]);
 
     // Reset to page 1 when filters change (except for search which is handled by debounce)
     useEffect(() => {
         setPage(1);
-    }, [stockFilter, sortBy]);
+    }, [stockFilter, locationFilter, sortBy]);
 
 
     // Pagination helpers
@@ -404,6 +409,28 @@ const StocksPage = () => {
                                 </div>
                             </div>
                         )}
+                    </div>
+
+                    {/* Location Navbar: Constantine (default) / SNTP / Tous */}
+                    <div className="flex flex-wrap items-center gap-2 mb-4 bg-gray-100 p-1.5 rounded-xl w-fit">
+                        {[
+                            { id: 'constantine', label: '📍 Dépôt Constantine' },
+                            { id: 'sntp', label: '📍 Dépôt SNTP' },
+                            { id: 'all', label: '📦 Tous les dépôts' },
+                        ].map((loc) => (
+                            <button
+                                key={loc.id}
+                                type="button"
+                                onClick={() => setLocationFilter(loc.id)}
+                                className={`px-4 py-2 rounded-lg text-sm font-bold transition-all ${
+                                    locationFilter === loc.id
+                                        ? 'bg-blue-600 text-white shadow-sm'
+                                        : 'text-gray-600 hover:text-gray-900'
+                                }`}
+                            >
+                                {loc.label}
+                            </button>
+                        ))}
                     </div>
 
                     {/* Filters and Search */}

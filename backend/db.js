@@ -1,5 +1,18 @@
 // db.js
+const fs = require('fs');
+const path = require('path');
 const mysql = require('mysql2/promise');
+
+// Load .env if present (zero-dependency)
+const envPath = path.join(__dirname, '.env');
+if (fs.existsSync(envPath)) {
+    fs.readFileSync(envPath, 'utf8').split(/\r?\n/).forEach((line) => {
+        const match = line.match(/^\s*([^#=\s]+)\s*=\s*(.*)\s*$/);
+        if (match && !process.env[match[1]]) {
+            process.env[match[1]] = match[2].replace(/^['"]|['"]$/g, '');
+        }
+    });
+}
 
 // Clean environment variables (removes accidental spaces from copy-pasting)
 const dbHost = (process.env.DB_HOST || 'HOSTED_MYSQL_SERVER_IP').trim();
