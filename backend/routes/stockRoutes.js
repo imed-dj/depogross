@@ -8,6 +8,7 @@ router.get('/export/excel', stockController.exportStockExcel);
 
 router.get('/', stockController.getStocks);
 router.patch('/:stockId', stockController.updateStock);
+router.post('/:stockId/transfer', stockController.transferLocation);
 router.patch('/taille/:tailleId', stockController.updateTaille);
 router.post('/:stockId/taille', stockController.addTaille);
 router.delete('/taille/:tailleId', stockController.deleteTaille);

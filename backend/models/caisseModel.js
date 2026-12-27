@@ -136,7 +136,7 @@ class CaisseModel {
             LIMIT ? OFFSET ?
         `;
         
-        const [rows] = await db.execute(dataQuery, [...params, perPage, offset]);
+        const [rows] = await db.query(dataQuery, [...params, perPage, offset]);
         
         return {
             results: rows,

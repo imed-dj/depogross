@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Search, Package, Loader2 } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Search, Package, Loader2, ArrowLeftRight, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import api from '../api/client';
 
@@ -13,6 +14,10 @@ export default function StockPage() {
   const [filter, setFilter] = useState('all'); // all | low | out
   const [location, setLocation] = useState('constantine'); // constantine | sntp | all
   const [loading, setLoading] = useState(true);
+  const [transferTarget, setTransferTarget] = useState(null);
+  const [transferDir, setTransferDir] = useState('const_to_sntp');
+  const [transferQty, setTransferQty] = useState('');
+  const [transferErr, setTransferErr] = useState('');
 
   const fetchStocks = async () => {
     setLoading(true);
@@ -39,6 +44,26 @@ export default function StockPage() {
     const timer = setTimeout(fetchStocks, 250);
     return () => clearTimeout(timer);
   }, [search, filter, location]);
+
+  const handleTransferSubmit = async (e) => {
+    e.preventDefault();
+    if (!transferTarget || !transferQty || Number(transferQty) <= 0) return;
+    setTransferErr('');
+    const from_location = transferDir === 'const_to_sntp' ? 'constantine' : 'sntp';
+    const to_location = transferDir === 'const_to_sntp' ? 'sntp' : 'constantine';
+    try {
+      await api.post(`/api/stocks/${transferTarget.id}/transfer`, {
+        from_location,
+        to_location,
+        quantite: Number(transferQty),
+      });
+      setTransferTarget(null);
+      setTransferQty('');
+      fetchStocks();
+    } catch (err) {
+      setTransferErr(err.response?.data?.message || err.message || 'Erreur transfert');
+    }
+  };
 
   return (
     <div className="space-y-5">
@@ -133,22 +158,115 @@ export default function StockPage() {
                   </div>
                 </div>
 
-                <span
-                  className={`px-3 py-1.5 rounded-xl text-xs font-black shrink-0 ${
-                    qty <= 0
-                      ? 'bg-rose-500/15 text-rose-500'
-                      : qty <= 10
-                      ? 'bg-amber-500/15 text-amber-500'
-                      : 'bg-emerald-500/15 text-emerald-500'
-                  }`}
-                >
-                  {qty}
-                </span>
+                <div className="flex items-center gap-2 shrink-0">
+                  <span
+                    className={`px-3 py-1.5 rounded-xl text-xs font-black ${
+                      qty <= 0
+                        ? 'bg-rose-500/15 text-rose-500'
+                        : qty <= 10
+                        ? 'bg-amber-500/15 text-amber-500'
+                        : 'bg-emerald-500/15 text-emerald-500'
+                    }`}
+                  >
+                    {qty}
+                  </span>
+                  <button
+                    onClick={() => {
+                      setTransferTarget(item);
+                      setTransferDir(location === 'sntp' ? 'sntp_to_const' : 'const_to_sntp');
+                      setTransferQty('');
+                      setTransferErr('');
+                    }}
+                    className="w-9 h-9 rounded-xl bg-sky-500/10 text-sky-500 flex items-center justify-center active:scale-95 transition-transform"
+                    title="Transférer"
+                  >
+                    <ArrowLeftRight size={15} />
+                  </button>
+                </div>
               </div>
             );
           })}
         </div>
       )}
+
+      <AnimatePresence>
+        {transferTarget && (
+          <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-0 sm:p-4">
+            <motion.form
+              initial={{ y: 80, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: 80, opacity: 0 }}
+              onSubmit={handleTransferSubmit}
+              className="w-full max-w-md bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl p-5 space-y-4 shadow-2xl"
+            >
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-base font-black text-slate-900 dark:text-white">
+                    Transférer • {transferTarget.produit_nom || transferTarget.nom}
+                  </h3>
+                  <p className="text-xs font-bold text-slate-400">
+                    Constantine: {transferTarget.quantite_constantine ?? 0} • SNTP:{' '}
+                    {transferTarget.quantite_sntp ?? 0}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setTransferTarget(null)}
+                  className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100 dark:bg-slate-800 rounded-2xl">
+                <button
+                  type="button"
+                  onClick={() => setTransferDir('const_to_sntp')}
+                  className={`py-2.5 rounded-xl text-xs font-black ${
+                    transferDir === 'const_to_sntp'
+                      ? 'bg-sky-500 text-white'
+                      : 'text-slate-500'
+                  }`}
+                >
+                  Constantine ➔ SNTP
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTransferDir('sntp_to_const')}
+                  className={`py-2.5 rounded-xl text-xs font-black ${
+                    transferDir === 'sntp_to_const'
+                      ? 'bg-sky-500 text-white'
+                      : 'text-slate-500'
+                  }`}
+                >
+                  SNTP ➔ Constantine
+                </button>
+              </div>
+
+              <input
+                type="number"
+                required
+                min="1"
+                value={transferQty}
+                onChange={(e) => setTransferQty(e.target.value)}
+                placeholder="Quantité à transférer (ex: 100)"
+                className="w-full px-4 py-3.5 rounded-2xl bg-slate-100 dark:bg-slate-800 text-base font-black outline-none"
+              />
+
+              {transferErr && (
+                <p className="text-xs font-bold text-rose-500">{transferErr}</p>
+              )}
+
+              <button
+                type="submit"
+                className="w-full py-3.5 rounded-2xl bg-sky-500 text-white font-black text-sm"
+              >
+                Confirmer le transfert
+              </button>
+            </motion.form>
+          </div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

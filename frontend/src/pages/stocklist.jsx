@@ -15,7 +15,8 @@ import {
     AlertTriangle,
     ChevronLeft,
     ChevronRight,
-    Download
+    Download,
+    ArrowLeftRight
 } from 'lucide-react';
 import Swal from 'sweetalert2';
 import { useTranslation } from "react-i18next";
@@ -149,6 +150,7 @@ const StocksPage = () => {
             setSearchTerm(searchInput);
             setPage(1); // Reset to page 1 on search
         }, 300);
+
         return () => clearTimeout(handler);
     }, [searchInput]);
 
@@ -287,6 +289,72 @@ const StocksPage = () => {
                 text: t('error_exporting_products') || "Erreur l'ors de l'export",
                 icon: 'error'
             });
+        }
+    };
+
+    const handleTransferStock = async (stock) => {
+        const qConst = Number(stock.quantite_constantine ?? 0);
+        const qSntp = Number(stock.quantite_sntp ?? 0);
+        const defaultDir = locationFilter === 'sntp' ? 'sntp_to_const' : 'const_to_sntp';
+
+        const { value: formValues } = await Swal.fire({
+            title: `🔄 Transférer — ${stock.produit_nom}`,
+            html: `
+                <div class="text-left space-y-3">
+                    <div class="grid grid-cols-2 gap-2 text-center bg-gray-50 p-3 rounded-lg">
+                        <div>
+                            <div class="text-xs text-gray-500">Constantine</div>
+                            <div class="text-base font-bold text-blue-600">${qConst}</div>
+                        </div>
+                        <div>
+                            <div class="text-xs text-gray-500">SNTP</div>
+                            <div class="text-base font-bold text-emerald-600">${qSntp}</div>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Sens du transfert</label>
+                        <select id="transfer-dir" class="swal2-input !m-0 w-full">
+                            <option value="const_to_sntp" ${defaultDir === 'const_to_sntp' ? 'selected' : ''}>Constantine ➔ SNTP</option>
+                            <option value="sntp_to_const" ${defaultDir === 'sntp_to_const' ? 'selected' : ''}>SNTP ➔ Constantine</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Quantité à transférer *</label>
+                        <input id="transfer-qty" type="number" min="1" class="swal2-input !m-0 w-full" placeholder="Ex: 100">
+                    </div>
+                </div>
+            `,
+            showCancelButton: true,
+            confirmButtonText: 'Transférer',
+            cancelButtonText: 'Annuler',
+            preConfirm: () => {
+                const dir = document.getElementById('transfer-dir').value;
+                const qty = Number(document.getElementById('transfer-qty').value);
+                if (!qty || qty <= 0) {
+                    Swal.showValidationMessage('Veuillez saisir une quantité valide');
+                    return false;
+                }
+                const from_location = dir === 'const_to_sntp' ? 'constantine' : 'sntp';
+                const to_location = dir === 'const_to_sntp' ? 'sntp' : 'constantine';
+                return { from_location, to_location, quantite: qty };
+            }
+        });
+
+        if (!formValues) return;
+
+        try {
+            const res = await fetch(`${API_BASE}/api/stocks/${stock.id}/transfer`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(formValues)
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.message || 'Erreur lors du transfert');
+            Swal.fire({ title: '✅ Transfert réussi', icon: 'success', timer: 1600, showConfirmButton: false });
+            fetchStocks();
+            fetchStockStats();
+        } catch (err) {
+            Swal.fire('❌ Erreur', err.message, 'error');
         }
     };
 
@@ -567,6 +635,16 @@ const StocksPage = () => {
                                                                 }`}>
                                                                 {stock.total_quantite}
                                                             </span>
+                                                            <button
+                                                                onClick={(e) => {
+                                                                    e.stopPropagation();
+                                                                    handleTransferStock(stock);
+                                                                }}
+                                                                className="p-1 text-indigo-600 hover:text-indigo-800 hover:bg-indigo-100 rounded transition-colors"
+                                                                title="Transférer entre Constantine et SNTP"
+                                                            >
+                                                                <ArrowLeftRight size={14} />
+                                                            </button>
                                                             <button
                                                                 onClick={(e) => {
                                                                     e.stopPropagation();

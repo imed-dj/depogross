@@ -1,6 +1,12 @@
 const db = require('../db');
+const Transaction = require('./Transaction');
 
 let tablesInitialized = false;
+
+function mapDepenseCategoryToFinance(cat) {
+  const allowed = ['Loyer', 'Salaires', 'Entretien', 'Factures', 'Achats'];
+  return allowed.includes(cat) ? cat : 'Autres';
+}
 
 async function ensureTables() {
   if (tablesInitialized) return;
@@ -13,9 +19,16 @@ async function ensureTables() {
       montant DECIMAL(15, 2) NOT NULL DEFAULT 0,
       date_depense DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
       description TEXT NULL,
+      caisse_id INT NULL DEFAULT 1,
+      transaction_id INT NULL,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
   `);
+
+  // Ensure caisse_id & transaction_id exist on older depenses tables
+  try {
+    await db.query('ALTER TABLE depenses ADD COLUMN caisse_id INT NULL DEFAULT 1, ADD COLUMN transaction_id INT NULL');
+  } catch (_) {}
 
   await db.query(`
     CREATE TABLE IF NOT EXISTS loyer_config (
@@ -98,13 +111,35 @@ exports.getDepenses = async ({ month, category } = {}) => {
   return { depenses: rows, total };
 };
 
-exports.createDepense = async ({ titre, categorie = 'Autre', montant, date_depense, description = null }) => {
+exports.createDepense = async ({ titre, categorie = 'Autre', montant, date_depense, description = null, caisse_id = 1 }) => {
   await ensureTables();
   const dt = date_depense ? new Date(date_depense) : new Date();
+  const numMontant = Number(montant) || 0;
+  const targetCaisseId = parseInt(caisse_id, 10) || 1;
+
+  // Format local datetime for transactions table
+  const yyyy = dt.getFullYear();
+  const mm = String(dt.getMonth() + 1).padStart(2, '0');
+  const dd = String(dt.getDate()).padStart(2, '0');
+  const hh = String(dt.getHours()).padStart(2, '0');
+  const min = String(dt.getMinutes()).padStart(2, '0');
+  const ss = String(dt.getSeconds()).padStart(2, '0');
+  const txDate = `${yyyy}-${mm}-${dd} ${hh}:${min}:${ss}`;
+
+  const txDesc = description ? `${titre} (${description})` : titre;
+  const tx = await Transaction.create({
+    amount: numMontant,
+    description: txDesc,
+    type: 'décaissement',
+    category: mapDepenseCategoryToFinance(categorie),
+    date: txDate,
+    caisse_id: targetCaisseId,
+  });
+
   const [result] = await db.query(
-    `INSERT INTO depenses (titre, categorie, montant, date_depense, description)
-     VALUES (?, ?, ?, ?, ?)`,
-    [titre, categorie, Number(montant) || 0, dt, description]
+    `INSERT INTO depenses (titre, categorie, montant, date_depense, description, caisse_id, transaction_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    [titre, categorie, numMontant, dt, description, targetCaisseId, tx?.id || null]
   );
   const [[created]] = await db.query('SELECT * FROM depenses WHERE id = ?', [result.insertId]);
   return created;
@@ -112,6 +147,11 @@ exports.createDepense = async ({ titre, categorie = 'Autre', montant, date_depen
 
 exports.deleteDepense = async (id) => {
   await ensureTables();
+  const [[existing]] = await db.query('SELECT transaction_id FROM depenses WHERE id = ?', [id]);
+  if (!existing) return false;
+  if (existing.transaction_id) {
+    await Transaction.delete(existing.transaction_id).catch(() => {});
+  }
   const [res] = await db.query('DELETE FROM depenses WHERE id = ?', [id]);
   return res.affectedRows > 0;
 };

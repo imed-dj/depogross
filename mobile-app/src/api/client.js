@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 export const DEFAULT_API_URL =
-  import.meta.env.VITE_API_URL || 'https://dominopos1.com/mehdigros123412341234';
+  import.meta.env.VITE_API_URL || 'https://depomohamed.com/depogros';
 
 export function getApiBaseUrl() {
   return (localStorage.getItem('api_url') || DEFAULT_API_URL).replace(/\/+$/, '');

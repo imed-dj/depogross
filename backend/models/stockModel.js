@@ -163,3 +163,47 @@ exports.deleteStock = async (stockId) => {
     return result;
 };
 
+exports.transferLocation = async (stockId, { from_location, to_location, quantite }) => {
+    const qty = Number(quantite);
+    if (!qty || qty <= 0) {
+        throw new Error('La quantité à transférer doit être positive');
+    }
+    if (!['constantine', 'sntp'].includes(from_location) || !['constantine', 'sntp'].includes(to_location)) {
+        throw new Error('Dépôt invalide (constantine ou sntp)');
+    }
+    if (from_location === to_location) {
+        throw new Error('Les dépôts source et destination doivent être différents');
+    }
+
+    const fromCol = from_location === 'constantine' ? 'quantite_constantine' : 'quantite_sntp';
+    const toCol = to_location === 'constantine' ? 'quantite_constantine' : 'quantite_sntp';
+
+    const connection = await db.getConnection();
+    try {
+        await connection.beginTransaction();
+        const [[stock]] = await connection.query('SELECT * FROM stocks WHERE id = ? FOR UPDATE', [stockId]);
+        if (!stock) {
+            throw new Error('Stock introuvable');
+        }
+        const available = Number(stock[fromCol] || 0);
+        if (qty > available) {
+            throw new Error(`Quantité insuffisante dans ${from_location} (Disponible: ${available})`);
+        }
+
+        await connection.query(
+            `UPDATE stocks SET ${fromCol} = ${fromCol} - ?, ${toCol} = ${toCol} + ? WHERE id = ?`,
+            [qty, qty, stockId]
+        );
+
+        const [[updated]] = await connection.query('SELECT * FROM stocks WHERE id = ?', [stockId]);
+        await connection.commit();
+        exports.clearStockCache();
+        return updated;
+    } catch (err) {
+        await connection.rollback();
+        throw err;
+    } finally {
+        connection.release();
+    }
+};
+

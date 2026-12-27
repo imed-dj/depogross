@@ -64,9 +64,9 @@ class Transaction {
     params.push(parseInt(limit), offset);
 
     try {
-      const [transactions] = await db.execute(query, params);
+      const [transactions] = await db.query(query, params);
       const countParams = params.slice(0, params.length - 2);
-      const [countResult] = await db.execute(countQuery, countParams);
+      const [countResult] = await db.query(countQuery, countParams);
 
       const total = countResult[0].total;
       const totalPages = Math.ceil(total / limit);
@@ -94,11 +94,21 @@ class Transaction {
   }
 
   static async create({ amount, description, type, category, date, receipt = null, photo = null, caisse_id = 1 }) {
+    const targetCaisseId = parseInt(caisse_id) || 1;
+    const numAmount = parseFloat(amount) || 0;
     const [result] = await db.execute(
         `INSERT INTO transactions (amount, description, type, category, date, receipt, photo, caisse_id)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-        [parseFloat(amount), description, type, category, date, receipt, photo, caisse_id || 1]
+        [numAmount, description, type, category, date, receipt, photo, targetCaisseId]
     );
+
+    // Sync caisse balance
+    if (type === 'encaissement' || type === 'entree') {
+      await db.execute('UPDATE caisses SET balance = balance + ? WHERE id = ?', [numAmount, targetCaisseId]);
+    } else if (type === 'décaissement' || type === 'decaissement' || type === 'sortie' || type === 'expense') {
+      await db.execute('UPDATE caisses SET balance = balance - ? WHERE id = ?', [numAmount, targetCaisseId]);
+    }
+
     return this.findById(result.insertId);
   }
 
@@ -113,7 +123,19 @@ class Transaction {
   }
 
   static async delete(id) {
+    const existing = await this.findById(id);
+    if (!existing) return false;
+
     const [result] = await db.execute('DELETE FROM transactions WHERE id = ?', [id]);
+    if (result.affectedRows > 0) {
+      const targetCaisseId = parseInt(existing.caisse_id) || 1;
+      const numAmount = parseFloat(existing.amount) || 0;
+      if (existing.type === 'encaissement' || existing.type === 'entree') {
+        await db.execute('UPDATE caisses SET balance = balance - ? WHERE id = ?', [numAmount, targetCaisseId]);
+      } else if (existing.type === 'décaissement' || existing.type === 'decaissement' || existing.type === 'sortie' || existing.type === 'expense') {
+        await db.execute('UPDATE caisses SET balance = balance + ? WHERE id = ?', [numAmount, targetCaisseId]);
+      }
+    }
     return result.affectedRows > 0;
   }
 

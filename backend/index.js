@@ -30,6 +30,7 @@ app.use(cors());
 app.use(express.json());
 app.use('/uploads', express.static(uploadDir));
 app.use('/sogsoggroskhroub/uploads', express.static(uploadDir));
+app.use('/depogros/uploads', express.static(uploadDir));
 
 // Make pool globally accessible (optional)
 global.db = pool;
@@ -65,9 +66,10 @@ apiRouter.use('/depenses', depenseRoutes);
 // Map routes to both standalone standard path and the cPanel sub-path explicitly
 app.use('/api', apiRouter);
 app.use('/sogsoggroskhroub/api', apiRouter);
+app.use('/depogros/api', apiRouter);
 
 // Diagnostic root endpoint for testing connection via browser
-app.get(['/', '/api', '/sogsoggroskhroub', '/sogsoggroskhroub/api'], (req, res) => {
+app.get(['/', '/api', '/sogsoggroskhroub', '/sogsoggroskhroub/api', '/depogros', '/depogros/api'], (req, res) => {
     res.json({ success: true, message: "Node.js Express Backend is actively running on cPanel!" });
 });
 

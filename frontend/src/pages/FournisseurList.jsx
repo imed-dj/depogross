@@ -47,7 +47,7 @@ export default function FournisseurList() {
                     localStorage.setItem('rate_usd_100', String(data.usd_100));
                 }
             })
-            .catch(() => {});
+            .catch(() => { });
     }, []);
 
     const handleConfigureRates = async () => {
@@ -88,7 +88,7 @@ export default function FournisseurList() {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(rates)
-        }).catch(() => {});
+        }).catch(() => { });
 
         Swal.fire({ title: '✅ Taux mis à jour', icon: 'success', timer: 1500, showConfirmButton: false });
     };
@@ -298,8 +298,8 @@ export default function FournisseurList() {
                 const rateNote = curr === 'EUR'
                     ? `${rawAmount} EUR (100 EUR = ${eur100} DA)`
                     : curr === 'USD'
-                    ? `${rawAmount} USD (100 USD = ${usd100} DA)`
-                    : '';
+                        ? `${rawAmount} USD (100 USD = ${usd100} DA)`
+                        : '';
                 const description = [rateNote, userDesc].filter(Boolean).join(' • ');
                 return { amount: dzdAmount, description };
             },

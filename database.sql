@@ -96,6 +96,9 @@ CREATE TABLE IF NOT EXISTS `client_credit_history` (
   `type` VARCHAR(50) NOT NULL DEFAULT 'vente',
   `description` VARCHAR(255) NULL,
   `vente_id` INT NULL,
+  `ref_id` INT NULL,
+  `balance_after` DECIMAL(15,2) NOT NULL DEFAULT 0,
+  `date` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -107,6 +110,7 @@ CREATE TABLE IF NOT EXISTS `fournisseurs` (
   `email` VARCHAR(150) NULL,
   `adresse` VARCHAR(255) NULL,
   `credit` DECIMAL(15,2) NOT NULL DEFAULT 0,
+  `notes` TEXT NULL,
   `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -116,7 +120,10 @@ CREATE TABLE IF NOT EXISTS `fournisseur_credit_history` (
   `amount` DECIMAL(15,2) NOT NULL DEFAULT 0,
   `type` VARCHAR(50) NOT NULL DEFAULT 'versement',
   `description` VARCHAR(255) NULL,
+  `ref_id` INT NULL,
+  `balance_after` DECIMAL(15,2) NOT NULL DEFAULT 0,
   `achat_id` INT NULL,
+  `date` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -162,7 +169,9 @@ CREATE TABLE IF NOT EXISTS `vente_items` (
   `produit_id` INT NOT NULL,
   `quantite` DECIMAL(15,2) NOT NULL DEFAULT 1,
   `prix_unitaire` DECIMAL(15,2) NOT NULL DEFAULT 0,
-  `prix_achat` DECIMAL(15,2) NOT NULL DEFAULT 0
+  `prix_achat` DECIMAL(15,2) NOT NULL DEFAULT 0,
+  `prix_total` DECIMAL(15,2) GENERATED ALWAYS AS (`quantite` * `prix_unitaire`) STORED,
+  `benefice` DECIMAL(15,2) GENERATED ALWAYS AS ((`prix_unitaire` - `prix_achat`) * `quantite`) STORED
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- 8. Caisses & Finance
@@ -183,6 +192,7 @@ CREATE TABLE IF NOT EXISTS `caisse_transfers` (
   `to_caisse_id` INT NOT NULL,
   `amount` DECIMAL(15,2) NOT NULL DEFAULT 0,
   `description` VARCHAR(255) NULL,
+  `date` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -197,6 +207,21 @@ CREATE TABLE IF NOT EXISTS `transactions` (
   `photo` VARCHAR(255) NULL,
   `caisse_id` INT NULL,
   `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS `finance_stats_daily` (
+  `date` DATE PRIMARY KEY,
+  `total_income` DECIMAL(15,2) NOT NULL DEFAULT 0,
+  `total_expense_achat` DECIMAL(15,2) NOT NULL DEFAULT 0,
+  `total_expense_charge_achat` DECIMAL(15,2) NOT NULL DEFAULT 0,
+  `total_expense_others` DECIMAL(15,2) NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS `ventes_stats_daily` (
+  `date` DATE PRIMARY KEY,
+  `total_revenue` DECIMAL(15,2) NOT NULL DEFAULT 0,
+  `total_profit` DECIMAL(15,2) NOT NULL DEFAULT 0,
+  `count_sales` INT NOT NULL DEFAULT 0
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- 9. Infos Magasin & Logs
@@ -228,6 +253,8 @@ CREATE TABLE IF NOT EXISTS `depenses` (
   `montant` DECIMAL(15, 2) NOT NULL DEFAULT 0,
   `date_depense` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `description` TEXT NULL,
+  `caisse_id` INT NULL DEFAULT 1,
+  `transaction_id` INT NULL,
   `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 

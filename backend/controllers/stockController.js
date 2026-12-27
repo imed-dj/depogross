@@ -166,3 +166,16 @@ exports.exportStockExcel = async (req, res) => {
         res.status(500).json({ error: 'Erreur lors de l’export Excel des stocks' });
     }
 };
+
+// POST /api/stocks/:stockId/transfer
+exports.transferLocation = async (req, res) => {
+    try {
+        const { stockId } = req.params;
+        const { from_location, to_location, quantite } = req.body;
+        const updated = await Stock.transferLocation(stockId, { from_location, to_location, quantite });
+        res.json({ success: true, message: 'Transfert effectué avec succès', stock: updated });
+    } catch (err) {
+        console.error('Error transferring stock:', err);
+        res.status(400).json({ success: false, message: err.message });
+    }
+};
